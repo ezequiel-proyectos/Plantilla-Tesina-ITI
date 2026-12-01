@@ -30,7 +30,42 @@ específico; no mencionar limitaciones.
 \textbf{Cómo se revisa:} correspondencia uno a uno con los objetivos, evidencia y honestidad.
 \end{guia}
 
-% >>> ESCRIBE AQUÍ las conclusiones <<<
+\subsection{Cumplimiento del objetivo general}
+
+El objetivo general se cumplió dentro del alcance definido para la primera versión del proyecto. Se desarrolló la base funcional de un copiloto agéntico RAG capaz de recibir preguntas desde una interfaz web, comunicarse con una API, recuperar fragmentos documentales y presentar una respuesta acompañada de fuentes. La solución no se limitó a una pantalla de demostración: se organizó como un sistema cliente-servidor con responsabilidades separadas para la interfaz, las rutas HTTP, el agente, la recuperación, la persistencia y la administración de documentos. Esta separación se documentó en la estructura de carpetas, en la arquitectura de la Figura~\ref{fig:arquitectura_desarrollo} y en el diccionario de datos de la Tabla~\ref{tab:diccionario_datos}.
+
+La evidencia disponible permite afirmar que se comprobó la viabilidad técnica del flujo completo, pero no que el sistema ya tenga el comportamiento de una instalación productiva. Las pruebas confirmaron que el frontend puede enviar una consulta en formato JSON, que FastAPI valida y procesa la solicitud, que el recuperador devuelve fragmentos con metadatos y que el agente puede generar una respuesta o abstenerse cuando no encuentra contexto suficiente. Por ello, la conclusión principal es que el prototipo satisface el objetivo de construir una base funcional, trazable y extensible; la medición formal de precisión, latencia y reducción del tiempo de consulta debe realizarse con un conjunto de evaluación más amplio.
+
+\subsection{Correspondencia con los objetivos específicos}
+
+El cumplimiento de los objetivos específicos se resume de la siguiente manera:
+
+\begin{enumerate}
+    \item Se analizó la necesidad de consulta documental y se delimitó la primera versión al dominio de documentación técnica y procedimientos de planta. El problema, los alcances y las limitaciones quedaron establecidos en la Introducción.
+    \item Se identificaron los actores, entradas, salidas y restricciones de la consulta mediante los casos de uso y sus tablas de especificación. La separación entre el usuario que consulta y el responsable documental evita confundir las funciones de consumo con las de administración.
+    \item Se diseñó e implementó una interfaz web para escribir preguntas, enviar solicitudes, leer respuestas, consultar fuentes y continuar conversaciones desde el historial. Las pantallas documentadas en la sección de resultado final muestran el flujo observable para el usuario.
+    \item Se implementó una API con FastAPI para recibir solicitudes de conversación, validar el esquema de entrada y devolver una respuesta estructurada. La prueba de salud del servicio y la llamada al endpoint de chat confirmaron la disponibilidad de esta capa.
+    \item Se configuraron CORS y el intercambio de datos en JSON para permitir la comunicación entre el servidor de desarrollo del frontend y la API. La separación de puertos 5173 y 8000 se probó durante la integración local.
+    \item Se integró un proveedor externo de inteligencia artificial mediante configuración protegida en el backend. La clave no se expone en el navegador y el modelo se mantiene detrás del contrato de la API, lo que permite sustituirlo sin rediseñar la interfaz.
+    \item Se definió el flujo de validación, recuperación, construcción de contexto y generación. La Tabla~\ref{tab:parametros_recuperacion} fija el tamaño de fragmento, el solapamiento, el valor de \texttt{top\_k}, el umbral y los pesos de similitud, con lo que la configuración puede repetirse.
+    \item Se estableció el contrato de los fragmentos documentales con identificador, contenido, archivo, página, sección y puntuación. Estos campos se conservan en las fuentes mostradas al usuario y se describen en el diccionario de datos.
+    \item Se aplicó una regla de abstención para que el agente comunique la falta de información cuando ningún fragmento supera el umbral configurado. La consulta fuera del corpus utilizada en las pruebas mostró que el sistema puede responder con incertidumbre en lugar de presentar una afirmación sin respaldo.
+    \item Se prepararon pruebas funcionales y de integración entre frontend, backend, recuperador, persistencia y proveedor externo. Estas pruebas verificaron la comunicación y el flujo principal; todavía se requiere una evaluación cuantitativa con preguntas etiquetadas para medir exactitud de citas, falsas respuestas y tiempo de respuesta.
+\end{enumerate}
+
+\subsection{Aportación, dificultades y lecciones aprendidas}
+
+La aportación principal del proyecto es establecer un punto de unión entre una interfaz de consulta sencilla y una arquitectura de recuperación documental que conserva evidencia. El usuario no recibe únicamente texto generado: puede identificar el documento, la página o la sección relacionada y revisar el contexto antes de utilizar la información. Para una organización que trabaja con procedimientos, esta trazabilidad es más importante que la apariencia de certeza de una respuesta generada sin fuentes.
+
+Durante el desarrollo se resolvieron problemas de integración que no eran visibles al observar cada componente por separado. Fue necesario ajustar CORS para permitir la comunicación entre puertos, controlar la persistencia del título del chat a partir de la primera pregunta, proteger las rutas de apertura de documentos, mantener el desplazamiento dentro del recuadro de conversación y conservar el estado de los mensajes en el historial. También se requirió sustituir diagramas que no eran legibles en la impresión por versiones generadas con Mermaid. Estas situaciones mostraron que la calidad del sistema depende tanto del flujo de datos como de la interfaz y de la documentación técnica.
+
+La lección más importante fue separar tres responsabilidades que con frecuencia se mezclan: almacenar un archivo, preparar su contenido para la recuperación y generar una respuesta basada en ese contenido. Subir un documento a la biblioteca no es suficiente si no se extrae, fragmenta, etiqueta e indexa. Del mismo modo, recuperar un fragmento no garantiza que la respuesta sea correcta; el agente necesita una regla de suficiencia y el usuario necesita fuentes para verificarla. Esta separación facilita continuar el desarrollo sin ocultar las limitaciones de la primera versión.
+
+\subsection{Limitaciones y alcance de las conclusiones}
+
+Los resultados deben interpretarse como evidencia de integración y factibilidad técnica, no como una validación estadística del rendimiento del copiloto. La prueba se realizó con un corpus local y un número reducido de preguntas; por ello no permite generalizar la exactitud de las respuestas a todos los documentos, áreas o formas de preguntar. La calidad depende de que el corpus esté actualizado, de que la extracción conserve el contenido y de que los metadatos de página y sección sean correctos.
+
+La persistencia local basada en archivos JSON y JSONL simplifica la demostración y la inspección del prototipo, pero no resuelve concurrencia, respaldos, permisos formales ni recuperación ante fallos. La integración con PostgreSQL y pgvector, el endurecimiento de la autenticación, la observabilidad y el despliegue productivo quedan fuera de la evidencia presentada. Además, una respuesta del sistema no sustituye la revisión de una persona responsable cuando se trata de seguridad, calidad, operación o una decisión crítica. Estas limitaciones no invalidan el desarrollo; delimitan correctamente lo que puede afirmarse y orientan las siguientes actividades.
 
 
 \section{Trabajo futuro} \label{sec:trabajo_futuro} % audit:req=trabajo_futuro
@@ -43,4 +78,10 @@ específico; no mencionar limitaciones.
 \textbf{Extensión mínima:} 50 palabras.
 \end{guia}
 
-% >>> ESCRIBE AQUÍ el trabajo futuro <<<
+El trabajo futuro se organizará por prioridad para convertir el prototipo en una solución operable y evaluable. En el corto plazo se deberá consolidar la ingesta documental: validar cada extensión permitida, extraer el texto, generar fragmentos con metadatos, actualizar el índice automáticamente después de una carga y mostrar un estado claro cuando el procesamiento falle. También conviene ampliar las pruebas con un conjunto fijo de preguntas, respuestas esperadas y fuentes correctas. Esto permitirá calcular porcentaje de citas correctas, tasa de respuestas sin evidencia, tasa de abstención ante preguntas fuera del corpus y tiempo de respuesta. Los documentos escaneados, imágenes, videos y hojas de cálculo deberán tratarse mediante procesos específicos de OCR, transcripción o lectura estructurada, en lugar de asumir que todos contienen texto directamente recuperable.
+
+En el mediano plazo se recomienda migrar la persistencia y la recuperación a PostgreSQL con pgvector. La migración debe conservar los identificadores de documentos y fragmentos definidos en el contrato actual, incorporar índices vectoriales, restricciones, respaldos y filtros por permisos. En esta etapa también se deben fortalecer los roles de administrador, responsable documental y usuario; registrar auditoría de accesos; centralizar los reportes de respuestas; y conservar la relación entre una respuesta corregida, el reporte original y las instrucciones utilizadas para regenerarla. La retroalimentación de like, dislike y reporte debe convertirse en datos de evaluación, no únicamente en elementos visuales de la interfaz.
+
+En el largo plazo se propone preparar un despliegue productivo con contenedores, variables de entorno administradas, HTTPS, control de sesiones, límites de uso, monitoreo y un proceso de integración y entrega continuas. Antes de liberar el sistema a más usuarios será necesario ejecutar una evaluación con documentos reales autorizados, comparar diferentes modelos y configuraciones de recuperación, medir latencia y costo, y revisar manualmente una muestra de respuestas. También se puede incorporar un mecanismo de actualización del corpus, versionado de documentos, detección de información obsoleta y un modelo alternativo para mantener la continuidad del servicio cuando el proveedor principal no esté disponible.
+
+La prioridad no debe ser añadir funciones aisladas, sino conservar el principio de trazabilidad: cada respuesta debe poder relacionarse con los fragmentos que la originaron, cada corrección debe quedar registrada y cada cambio en el corpus debe ser auditable. Con esta ruta, el desarrollo actual funciona como una base controlada para evolucionar hacia una herramienta de consulta documental más robusta, medible y segura.

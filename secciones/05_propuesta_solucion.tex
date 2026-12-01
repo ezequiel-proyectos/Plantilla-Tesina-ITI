@@ -66,9 +66,60 @@ Los requisitos funcionales describen las acciones que el sistema debe permitir a
 
 Los requisitos no funcionales establecen las condiciones de calidad de la solución. La interfaz debe ser sencilla y adaptable a pantallas de computadora y dispositivos móviles. La API debe validar el contenido recibido, limitar el tamaño de los archivos y responder mediante JSON. Las credenciales del proveedor de IA deben permanecer en el servidor y nunca enviarse al navegador. El sistema debe conservar la trazabilidad de las fuentes, manejar errores de comunicación y permitir que los componentes puedan probarse por separado.
 
+\subsubsection{Especificación detallada y trazabilidad de requisitos}
+
+Para evitar que los requisitos se interpreten como descripciones generales, cada uno se relaciona con una evidencia observable y con una forma de validación. La Tabla~\ref{tab:requisitos_detallados} organiza los requisitos funcionales y no funcionales que se utilizarán como referencia durante las pruebas. Esta relación permite verificar que la interfaz, la API, el agente y la biblioteca documental aporten al mismo objetivo y que una función no se considere terminada únicamente porque aparece en la pantalla.
+
+\begin{table}[H]
+\centering\small
+\caption{Especificación detallada de requisitos de la solución.}
+\label{tab:requisitos_detallados}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.12\textwidth}p{0.31\textwidth}p{0.43\textwidth}}
+\toprule
+\textbf{ID} & \textbf{Requisito} & \textbf{Evidencia y validación}\\
+\midrule
+RF-01 & Formular preguntas en lenguaje natural. & El usuario escribe una consulta y el frontend la envía a \texttt{POST /chat}; se valida que no esté vacía.\\
+RF-02 & Generar respuestas con contexto documental. & El agente recibe fragmentos recuperados y devuelve una respuesta con estado y fuentes cuando existe evidencia.\\
+RF-03 & Consultar y conservar el historial. & La conversación se guarda con identificador, título, mensajes, fechas y estado; después puede abrirse desde la vista de historial.\\
+RF-04 & Administrar documentos permitidos. & La biblioteca muestra los archivos disponibles y la API valida extensión, tamaño y ruta antes de almacenarlos.\\
+RF-05 & Registrar retroalimentación y reportes. & La valoración se asocia con el identificador del mensaje y conserva el tipo, el motivo y el estado de atención.\\
+RF-06 & Aplicar permisos por rol. & Las opciones de navegación y las rutas administrativas dependen del rol de la sesión.\\
+RNF-01 & Proteger credenciales y rutas. & La clave del proveedor permanece en el backend; las rutas de documentos validan que el archivo esté dentro del directorio permitido.\\
+RNF-02 & Mantener un contrato JSON estable. & Las solicitudes y respuestas cumplen el esquema definido, incluyendo estado, respuesta y fuentes cuando corresponde.\\
+RNF-03 & Comunicar errores de forma comprensible. & Los errores de validación, proveedor, red o falta de contexto se muestran con un estado controlado y sin exponer información sensible.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Usuarios y roles}
 
 El usuario principal es el personal que necesita consultar procedimientos, manuales o documentos técnicos de planta. Su función consiste en formular preguntas, revisar la respuesta y abrir las fuentes antes de tomar una decisión operativa. El responsable de documentación o administrador mantiene la biblioteca, verifica los documentos vigentes y supervisa la calidad de las respuestas. El responsable técnico mantiene la API, la configuración del proveedor, el índice de recuperación y los registros de prueba. La propuesta no autoriza al agente a reemplazar la aprobación de un supervisor ni a convertir una respuesta automática en una instrucción oficial.
+
+\subsubsection{Matriz de permisos por rol}
+
+El rol se asigna a la cuenta que inicia sesión y determina tanto las opciones visibles en la interfaz como las operaciones permitidas por el backend. El administrador concentra la supervisión del sistema; el responsable documental administra el corpus y atiende los reportes; y el usuario consulta la información y conserva su historial. El responsable técnico se considera un perfil operativo de mantenimiento y no una categoría de acceso para el usuario final. La Tabla~\ref{tab:roles_permisos} muestra la distribución propuesta.
+
+\begin{table}[H]
+\centering\small
+\caption{Matriz de roles y permisos de la solución.}
+\label{tab:roles_permisos}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.43\textwidth}p{0.13\textwidth}p{0.13\textwidth}p{0.13\textwidth}}
+\toprule
+\textbf{Función} & \textbf{Admin.} & \textbf{Responsable} & \textbf{Usuario}\\
+\midrule
+Consultar documentación y fuentes & Sí & Sí & Sí\\
+Consultar el historial propio & Sí & Sí & Sí\\
+Revisar historiales de otros usuarios & Sí & No & No\\
+Subir, editar o eliminar documentos & Sí & Sí & No\\
+Revisar y atender reportes & Sí & Sí & No\\
+Regenerar respuestas reportadas & Sí & Sí & No\\
+Administrar usuarios y asignar roles & Sí & No & No\\
+Pausar chats para revisión administrativa & Sí & No & No\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Tecnologías y metodología}
 
@@ -114,6 +165,51 @@ Recuperar información relacionada con la pregunta. & Índice de fragmentos, bú
 Generar respuestas sustentadas y trazables. & Agente RAG, prompt restringido al contexto y citas con enlaces a documentos.\\
 Controlar respuestas sin evidencia suficiente. & Umbral de recuperación, estado \texttt{no\_context} y mensaje explícito de incertidumbre.\\
 Mantener una base extensible para documentos nuevos. & Biblioteca de documentos, endpoint de carga y separación entre frontend, backend y corpus.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Flujo operativo de la solución}
+
+El funcionamiento esperado se divide en etapas para que cada componente tenga una responsabilidad verificable. Primero, el usuario inicia sesión y el sistema identifica su rol; después escribe una pregunta y el frontend valida que contenga información. La solicitud se envía como JSON a FastAPI, donde se revisan la sesión, el esquema y las restricciones de la operación. El recuperador compara la pregunta con los fragmentos disponibles y devuelve como máximo los resultados definidos por \texttt{top\_k}. El agente evalúa si la puntuación y el contenido recuperado proporcionan contexto suficiente. Si la evidencia es suficiente, el prompt incorpora los fragmentos y sus metadatos para generar la respuesta; si no lo es, el flujo termina con un estado de incertidumbre.
+
+Después de generar o rechazar la respuesta, el backend conserva el turno, las fuentes y el estado en el historial. El frontend muestra el resultado y permite abrir las fuentes, valorar la respuesta o reportarla. Esta secuencia evita que la generación sea una operación aislada y permite revisar posteriormente qué documento se utilizó, qué usuario realizó la consulta y qué decisión tomó el agente antes de responder.
+
+\begin{enumerate}
+    \item Validar la sesión y el rol del usuario.
+    \item Recibir y validar la pregunta en formato JSON.
+    \item Recuperar fragmentos y sus metadatos.
+    \item Determinar si existe contexto suficiente.
+    \item Generar una respuesta sustentada o comunicar incertidumbre.
+    \item Guardar el chat, las fuentes y el estado de la operación.
+    \item Mostrar la respuesta y habilitar la retroalimentación correspondiente.
+\end{enumerate}
+
+\subsubsection{Protocolo de evaluación}
+
+La evaluación se realizará con un conjunto fijo de preguntas versionado en \texttt{data/preguntas\_iniciales.csv}. Cada registro deberá indicar la pregunta, la categoría, la respuesta esperada, el documento de referencia, la sección o página y si la pregunta debe responderse o rechazarse por falta de evidencia. Se utilizarán consultas de procedimientos, seguridad, mantenimiento, especificaciones y vigencia, además de preguntas externas al corpus. Durante la ronda no se modificarán el umbral, los pesos de recuperación ni el modelo, para que los resultados sean comparables.
+
+La exactitud de respuesta se calculará como el número de preguntas respondibles contestadas correctamente dividido entre el total de preguntas respondibles. La exactitud de cita se calculará comparando el documento, la página o la sección mostrada con la evidencia validada. Para las preguntas sin respaldo se registrará como falsa respuesta cualquier afirmación que agregue datos no presentes en el corpus. Además, se medirá \texttt{Recall@4}, el cumplimiento del contrato JSON y el percentil 95 del tiempo de respuesta. Los resultados deberán presentarse junto con el número de casos evaluados, los fallos observados y una muestra de las fuentes utilizadas.
+
+\subsubsection{Escenarios de aceptación}
+
+Los criterios de aceptación se comprobarán mediante escenarios representativos, no solo mediante la inspección visual de las pantallas. La Tabla~\ref{tab:escenarios_aceptacion} resume el resultado esperado para cada caso.
+
+\begin{table}[H]
+\centering\small
+\caption{Escenarios de aceptación de la propuesta.}
+\label{tab:escenarios_aceptacion}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.29\textwidth}p{0.55\textwidth}}
+\toprule
+\textbf{Escenario} & \textbf{Resultado esperado}\\
+\midrule
+Pregunta con información disponible & El sistema devuelve una respuesta con estado exitoso y una fuente verificable.\\
+Pregunta fuera del corpus & El agente comunica que no encontró información suficiente y no inventa datos.\\
+Documento no permitido & La carga se rechaza y se informa la extensión o el tamaño válido.\\
+Proveedor no disponible & Se muestra un error controlado y se conserva el estado de la conversación.\\
+Usuario sin permisos & La opción restringida no aparece y la API rechaza el acceso si se solicita directamente.\\
+Respuesta reportada & El reporte conserva el mensaje, el motivo, el usuario y el estado para su revisión.\\
 \bottomrule
 \end{tabular}
 \end{table}

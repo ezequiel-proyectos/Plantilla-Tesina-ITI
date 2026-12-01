@@ -9,7 +9,16 @@
 
 \section*{\centering Agradecimientos}
 \addcontentsline{toc}{section}{Agradecimientos}
-% >>> ESCRIBE AQUÍ tus agradecimientos (opcional, breve) <<<
+
+En primer lugar, agradezco a Dios por la salud y la fortaleza que me ha concedido a lo largo de este camino. Gracias por sostenerme en los momentos más difíciles y por permitirme concluir un escalón más de todas las metas que deseo alcanzar.
+
+A mi familia, mi mayor soporte y la razón de mis esfuerzos: a mi papá Abraham Torres, a mi mamá Nohemí Desilos y a mis hermanas Yoselin Valeria Torres Desilos y Sofía Torres. Gracias por ser mi apoyo incondicional, por sus palabras de aliento, por su paciencia y por motivarme a seguir adelante aun cuando parecía difícil. Todo lo que soy y lo que he logrado es gracias a ustedes. Les agradezco de corazón cada sacrificio, cada consejo y cada muestra de amor. Les dedico este logro con todo mi cariño.
+
+También agradezco a mis tíos Abdi Torres y Miriam Desilos, así como a mis primos Alan Torres, Aris Torres y Axel Torres, por su apoyo durante esta etapa de mi vida.
+
+A mis profesores y asesores, gracias por compartir sus conocimientos, experiencias y consejos durante mi formación profesional. Agradezco su paciencia, orientación y confianza, así como el apoyo que me brindaron para superar los retos académicos y desarrollar mis capacidades.
+
+De igual manera, agradezco al Centro de Innovación Industrial en Inteligencia Artificial por abrirme sus puertas y permitirme realizar mi estadía profesional. Gracias por el apoyo, los recursos y la oportunidad de participar en el desarrollo de este proyecto. Esta experiencia fue fundamental para mi crecimiento personal y profesional.
 
 
 \clearpage
@@ -32,7 +41,11 @@ minúsculas, separadas por comas).
 
 % >>> ESCRIBE AQUÍ el resumen (un párrafo) <<<
 
-\textbf{Palabras clave:} palabra1, palabra2, palabra3, palabra4.
+Este trabajo presenta el desarrollo de la base funcional de un copiloto agéntico basado en recuperación aumentada por generación (RAG) para consultar documentación técnica y procedimientos de planta. La necesidad surge porque la información puede encontrarse distribuida en distintos archivos, utilizar terminología diferente o requerir una revisión manual extensa antes de localizar una instrucción concreta. En ese contexto, el objetivo fue construir una solución web que facilitara la consulta en lenguaje natural y que conservara evidencia documental para que el usuario pudiera verificar la respuesta. El proyecto se delimitó a una primera versión orientada a documentación técnica, con una arquitectura preparada para ampliar el corpus y sustituir componentes sin modificar el flujo principal.
+
+Para atender esta necesidad se implementó una aplicación cliente-servidor: el usuario escribe una pregunta en el navegador, una API desarrollada con FastAPI valida la solicitud y un agente coordina la recuperación de fragmentos, la construcción del contexto y la generación mediante un modelo externo de inteligencia artificial. Cada fragmento conserva archivo de origen, página, sección e identificador, mientras que la interfaz muestra fuentes, historial, biblioteca documental, roles y una respuesta de incertidumbre cuando el contexto no es suficiente. Las pruebas funcionales y de integración confirmaron la disponibilidad de la API, la comunicación entre frontend y backend, la recuperación de información de documentos de prueba, la conservación de conversaciones y la atención de consultas fuera del corpus. El resultado es un prototipo reproducible que demuestra la viabilidad técnica del flujo y define una ruta de crecimiento hacia PostgreSQL, pgvector, evaluación formal y despliegue productivo.
+
+\textbf{Palabras clave:} copiloto documental, RAG, recuperación semántica, FastAPI, trazabilidad.
 
 
 \clearpage
@@ -46,4 +59,8 @@ traducción automática literal.
 
 % >>> WRITE HERE the English summary <<<
 
-\textbf{Keywords:} keyword1, keyword2, keyword3, keyword4.
+This work presents the development of the functional foundation of an agentic copilot based on retrieval-augmented generation (RAG) for consulting technical documentation and plant procedures. The need arises because information may be distributed across different files, use inconsistent terminology, or require extensive manual review before a specific instruction can be located. In this context, the objective was to build a web solution that supports natural-language queries while preserving documentary evidence so that users can verify the response. The project was limited to a first version focused on technical documentation, with an architecture prepared to expand the corpus and replace components without changing the main workflow.
+
+To address this need, a client-server application was implemented: the user writes a question in the browser, an API developed with FastAPI validates the request, and an agent coordinates fragment retrieval, context construction, and response generation through an external artificial intelligence model. Each fragment preserves its source file, page, section, and identifier, while the interface provides sources, conversation history, a document library, role-based access, and an uncertainty response when the context is insufficient. Functional and integration tests confirmed API availability, communication between the frontend and backend, information retrieval from test documents, conversation persistence, and the handling of queries outside the corpus. The result is a reproducible prototype that demonstrates the technical feasibility of the workflow and defines a growth path toward PostgreSQL, pgvector, formal evaluation, and production deployment.
+
+\textbf{Keywords:} document copilot, RAG, semantic retrieval, FastAPI, traceability.

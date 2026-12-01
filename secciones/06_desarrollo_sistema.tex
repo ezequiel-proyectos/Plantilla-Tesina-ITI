@@ -39,14 +39,120 @@ recuperación, decisión y generación; y el índice local consulta los fragment
 Figura~\ref{fig:arquitectura_desarrollo} resume esta comunicación. En la versión evaluada, el índice local conserva los
 metadatos de cada fragmento y deja preparado el contrato para conectarse posteriormente con PostgreSQL y pgvector.
 
-El código se organiza en carpetas con responsabilidades separadas: \texttt{frontend/} contiene \texttt{index.html},
-\texttt{css/} y \texttt{js/app.js}; \texttt{backend/main.py} expone las rutas; \texttt{backend/agent.py} define el grafo
-del agente; \texttt{backend/retrieval.py} realiza la búsqueda; \texttt{backend/services/history.py} persiste las
-conversaciones; y \texttt{data/} contiene documentos, fragmentos e historial de prueba. La interfaz utiliza HTML, CSS y
-JavaScript sin un framework adicional, mientras que el backend usa Python, FastAPI 0.141.1 y Uvicorn 0.52.4. El flujo
-del agente utiliza LangGraph 1.2.11 y plantillas de LangChain 1.4.0; el modelo configurado para esta entrega es Gemini
-3.5 Flash Lite con temperatura 0.1 y un tiempo de espera de 60 segundos, como se registró en la propuesta
+\begin{sloppypar}
+El código se organiza en carpetas con responsabilidades separadas. En \texttt{frontend/} se encuentran
+\texttt{index.html}, \texttt{css/} y \texttt{js/app.js}. En \texttt{backend/}, \texttt{main.py} expone las rutas,
+\texttt{agent.py} define el grafo del agente y \texttt{retrieval.py} realiza la búsqueda. El servicio
+\texttt{services/history.py} persiste las conversaciones, mientras que \texttt{data/} contiene documentos, fragmentos e
+historial de prueba. La interfaz utiliza HTML, CSS y JavaScript sin un framework adicional. El backend usa Python,
+FastAPI 0.141.1 y Uvicorn 0.52.4. El flujo del agente utiliza LangGraph 1.2.11 y plantillas de LangChain 1.4.0; el
+modelo configurado para esta entrega es Gemini 3.5 Flash Lite, con temperatura 0.1 y un tiempo de espera de 60 segundos,
+como se registró en la propuesta
 \cite{fastapiDocs,langchainDocs,langgraphDocs,googleGeminiApi}.
+\end{sloppypar}
+
+\subsection{Estructura de carpetas y módulos}
+
+La estructura del proyecto separa la presentación, la API, el agente, la recuperación, la persistencia y los datos. Esta
+separación permite modificar un componente sin cambiar el contrato completo del sistema y facilita que otra persona
+localice el punto donde debe aplicar una corrección. La Tabla~\ref{tab:estructura_carpetas} documenta las carpetas y
+archivos que intervienen en la ejecución local.
+
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.58\textwidth}}
+\caption{Estructura de carpetas y módulos del sistema.}\label{tab:estructura_carpetas}\\
+\toprule
+\textbf{Ruta} & \textbf{Responsabilidad}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Ruta} & \textbf{Responsabilidad}\\
+\midrule
+\endhead
+\texttt{frontend/index.html} & Contiene la estructura base de las vistas de inicio, historial, documentos y administración.\\
+\texttt{frontend/css/} & Reúne los estilos de la interfaz, el diseño responsivo, el recuadro desplazable del chat y los estados visuales.\\
+\texttt{frontend/js/app.js} & Controla la sesión, los roles, la navegación, el envío de preguntas, el historial, los reportes y la carga de documentos.\\
+\texttt{backend/main.py} & Expone las rutas HTTP de autenticación, chat, documentos, historial, retroalimentación y administración.\\
+\texttt{backend/agent.py} & Define el grafo del agente: recuperación, decisión de suficiencia, generación y respuesta de incertidumbre.\\
+\texttt{backend/retrieval.py} & Carga los fragmentos, calcula la similitud vectorial y léxica, aplica el umbral y devuelve los candidatos.\\
+\texttt{backend/ingestion.py} & Extrae texto, fragmenta los documentos, conserva metadatos y actualiza los archivos del índice local.\\
+\texttt{backend/services/}\allowbreak\texttt{history.py} & Guarda chats y mensajes, conserva el título de la primera pregunta y registra estados de revisión.\\
+\texttt{backend/services/}\allowbreak\texttt{auth.py} & Valida credenciales, genera la sesión y aplica los roles de administrador, editor y usuario.\\
+\texttt{data/raw/} & Almacena los documentos permitidos que se muestran en la biblioteca.\\
+\texttt{data/chunks/} & Contiene los archivos JSON con los fragmentos y sus metadatos para la recuperación.\\
+\texttt{data/history/} & Conserva el historial local de conversaciones, reportes y registros de prueba.\\
+\texttt{.env} & Guarda configuración sensible y parámetros de ejecución; no debe publicarse en el repositorio.\\
+\bottomrule
+\end{longtable}
+\normalsize
+
+El flujo de ejecución comienza en \texttt{frontend/js/app.js}. El navegador envía una solicitud JSON a FastAPI y la ruta
+correspondiente valida el token, la sesión y el cuerpo de la solicitud. Después, \texttt{agent.py} solicita contexto a
+\texttt{retrieval.py}; el resultado se incorpora al prompt y la respuesta se guarda mediante el servicio de historial.
+Esta organización también permite reemplazar el índice local por PostgreSQL con pgvector sin cambiar las rutas que usa
+el frontend.
+
+\subsection{Alternativas consideradas y criterio de descarte}
+
+Las decisiones de implementación se tomaron comparando costo de operación, madurez, integración con el prototipo,
+control de los metadatos y facilidad de reproducción. La Tabla~\ref{tab:alternativas_desarrollo} resume las alternativas
+revisadas y explica por qué no se seleccionaron para esta versión.
+
+\begin{table}[H]
+\centering\small
+\caption{Alternativas consideradas para recuperación, generación y persistencia.}
+\label{tab:alternativas_desarrollo}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.21\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}}
+\toprule
+\textbf{Componente} & \textbf{Alternativa} & \textbf{Criterio de comparación} & \textbf{Decisión para el prototipo}\\
+\midrule
+Recuperación & Coincidencia léxica simple o BM25 & Es rápida y fácil de explicar, pero depende de que la pregunta y el documento compartan términos exactos. & Se descarta como único método; se conserva una señal léxica complementaria para reforzar coincidencias de palabras.\\
+Recuperación & Servicio vectorial administrado & Puede escalar y reducir mantenimiento, pero agrega costo, dependencia de red y dificultad para reproducir la prueba local. & Se reserva para una etapa posterior; la entrega usa un índice local vectorial y léxico.\\
+Recuperación & PostgreSQL con pgvector & Permite persistir vectores, metadatos, permisos y filtros en un mismo gestor, pero requiere instalar y administrar la base de datos. & Se deja como destino de integración; el contrato de recuperación ya conserva los campos necesarios para migrar.\\
+Modelo de lenguaje & GPT & Tiene capacidades equivalentes para la generación, pero exigiría configurar otro proveedor, modelo, costo y política de datos. & Se mantiene como alternativa futura; esta versión fija Gemini 3.5 Flash Lite para que la prueba sea reproducible.\\
+Persistencia & Archivos JSON y JSONL & Reducen la complejidad de la demostración y permiten inspeccionar el historial, aunque no ofrecen concurrencia ni restricciones relacionales. & Se seleccionan para la validación local; PostgreSQL se considera para el despliegue productivo.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La selección no significa que las alternativas sean incorrectas. Se eligió la combinación que permite demostrar el flujo
+completo con el menor número de dependencias externas, manteniendo una ruta de crecimiento hacia almacenamiento
+persistente y recuperación híbrida.
+
+\subsection{Parámetros de recuperación y criterio de selección}
+
+La recuperación se configuró con valores explícitos para que otra persona pueda repetir la prueba. La ingesta genera
+fragmentos de hasta 900 caracteres y utiliza un solapamiento de 120 caracteres. El tamaño conserva una instrucción o un
+párrafo técnico en una sola unidad, mientras que el solapamiento evita perder una condición cuando una oración queda en
+el límite entre dos fragmentos. La consulta conserva como máximo \texttt{top\_k}=4 resultados: este valor limita el ruido
+del contexto y mantiene un costo estable en la solicitud al modelo.
+
+Cada candidato recibe una puntuación combinada de 75\% de similitud vectorial y 25\% de coincidencia léxica. Solo se
+incorporan al contexto los resultados con puntuación mínima de 0.22. El umbral se utiliza como una regla operativa de
+abstención, no como una probabilidad de verdad: si ningún fragmento lo supera, el agente responde que no encontró
+información suficiente. La combinación de señales se eligió para conservar la capacidad de encontrar sinónimos mediante
+la representación vectorial, sin perder coincidencias exactas de códigos, unidades o nombres de procedimientos.
+
+\begin{table}[H]
+\centering\small
+\caption{Parámetros reproducibles de fragmentación y recuperación.}
+\label{tab:parametros_recuperacion}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.19\textwidth}>{\raggedright\arraybackslash}p{0.43\textwidth}}
+\toprule
+\textbf{Parámetro} & \textbf{Valor} & \textbf{Criterio de selección}\\
+\midrule
+Tamaño máximo del fragmento & 900 caracteres & Conserva el contexto de una instrucción técnica sin mezclar demasiados apartados.\\
+Solapamiento & 120 caracteres & Mantiene continuidad entre fragmentos contiguos y reduce cortes de condiciones.\\
+Resultados máximos & \texttt{top\_k}=4 & Equilibra cobertura, ruido contextual y latencia de la consulta.\\
+Umbral mínimo & 0.22 & Activa la generación solo cuando existe una coincidencia útil para el corpus de prueba.\\
+Peso semántico & 0.75 & Prioriza similitud de significado para reconocer formulaciones diferentes.\\
+Peso léxico & 0.25 & Refuerza términos exactos como códigos, unidades y nombres de equipos.\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Las pruebas realizadas fueron funcionales y de integración. Primero, \texttt{GET /health} devolvió estado 200 y confirmó
 que FastAPI estaba disponible. Después, el frontend cargó desde Vite y envió una pregunta al endpoint \texttt{POST /chat}.
@@ -57,8 +163,8 @@ información suficiente. Estas pruebas no sustituyen la evaluación formal de m�
 entre navegador, API, recuperador, persistencia y proveedor externo.
 
 El despliegue de prueba se realiza de forma local con el entorno virtual de Python y el servidor de desarrollo de Vite.
-El repositorio de la tesina se encuentra en \url{https://github.com/ezequiel-proyectos/Plantilla-Tesina-ITI}; el código del
-prototipo se conserva en la carpeta del proyecto de estadía. Entre los problemas técnicos resueltos estuvieron la
+El código fuente del prototipo se conserva en la carpeta del proyecto de estadía. Entre los problemas técnicos
+resueltos estuvieron la
 configuración de CORS para separar los puertos 5173 y 8000, la persistencia del título del chat a partir de la primera
 pregunta, la apertura de fuentes mediante rutas seguras y el ajuste del scroll para que solo el recuadro de conversación
 se desplace. La limitación actual es que la biblioteca local todavía depende de los fragmentos disponibles y la
@@ -66,24 +172,7 @@ persistencia vectorial queda como una integración posterior.
 
 \begin{figure}[H]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize, every node/.style={draw, rounded corners, align=center, minimum height=0.85cm, inner sep=5pt}]
-  \node (user) at (0,0) {Usuario};
-  \node (front) at (4.2,0) {Frontend web\\HTML, CSS y JavaScript};
-  \node (api) at (8.4,0) {API FastAPI\\JSON y CORS};
-  \node (agent) at (12.5,1.0) {Agente\\LangGraph};
-  \node (retrieval) at (12.5,-1.0) {Recuperador\\índice local};
-  \node (model) at (16.3,1.0) {Gemini 3.5\\Flash Lite};
-  \node (sources) at (16.3,-1.0) {Fuentes y\\estado};
-  \draw[->] (user) -- (front);
-  \draw[->] (front) -- (api);
-  \draw[->] (api) -- (agent);
-  \draw[->] (api) -- (retrieval);
-  \draw[->] (agent) -- (model);
-  \draw[->] (retrieval) -- (sources);
-  \draw[->] (model) -- (sources);
-  \draw[->] (sources.south) |- (api.south);
-\end{tikzpicture}}
+\includegraphics[width=\textwidth]{img/diagramas/diagrama_arquitectura_mermaid.png}
 \caption{Arquitectura implementada del sistema web.}
 \label{fig:arquitectura_desarrollo}
 \end{figure}
@@ -113,42 +202,65 @@ suficiente, se extiende hacia una respuesta de incertidumbre.
 
 \begin{figure}[H]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize, every node/.style={draw, rounded corners, align=center, minimum height=0.65cm, inner sep=4pt}]
-  \node (u) at (0,1.7) {Usuario};
-  \node (a) at (0,-1.7) {Responsable\\documental};
-  \node (q) at (3.2,1.7) {Consultar documentación};
-  \node (h) at (3.2,0.2) {Consultar historial};
-  \node (d) at (3.2,-1.4) {Administrar documentos};
-  \node (r) at (7.0,1.7) {Recuperar fragmentos};
-  \node (g) at (10.4,1.7) {Generar respuesta};
-  \node (n) at (10.4,0.0) {Informar falta de contexto};
-  \draw[->] (u) -- (q);
-  \draw[->] (u) -- (h);
-  \draw[->] (a) -- (d);
-  \draw[->] (q) -- node[draw=none, above]{include} (r);
-  \draw[->] (r) -- node[draw=none, above]{include} (g);
-  \draw[->] (q) -- node[draw=none, right]{extend} (n);
-\end{tikzpicture}}
+\includegraphics[width=\textwidth]{img/diagramas/diagrama_casos_uso_mermaid.png}
 \caption{Casos de uso principales del copiloto documental.}
 \label{fig:casos_uso}
 \end{figure}
 
-\begin{table}[H]
-\centering\small
-\caption{Especificación resumida de casos de uso.}
-\label{tab:casos_uso}
-\begin{tabular}{p{0.15\textwidth}p{0.13\textwidth}p{0.18\textwidth}p{0.30\textwidth}p{0.18\textwidth}}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.68\textwidth}}
+\caption{Especificación completa de los casos de uso principales.}\label{tab:casos_uso}\\
 \toprule
-\textbf{Caso} & \textbf{Actor} & \textbf{Precondición} & \textbf{Flujo normal} & \textbf{Alterno y postcondición}\\
+\textbf{Campo} & \textbf{Especificación}\\
 \midrule
-Consultar documentación & Usuario & Frontend y API disponibles. & Escribe pregunta, envía, el servidor recupera fragmentos y muestra respuesta y fuentes. & Sin contexto: informa incertidumbre; con éxito: conserva el mensaje.\\
-Continuar chat & Usuario & Existe un chat de la sesión. & Abre Historial, selecciona una conversación y consulta sus mensajes. & Chat inexistente: muestra error; queda disponible la conversación seleccionada.\\
-Administrar documentos & Responsable & Biblioteca accesible. & Abre Documentos, consulta archivos o selecciona documentos permitidos. & Formato inválido: rechaza la carga; la lista muestra los archivos aceptados.\\
-Abrir fuente & Usuario & La respuesta contiene una cita válida. & Selecciona el nombre del documento y accede a la ruta protegida. & Documento no encontrado: API devuelve 404; no se permite salir de la carpeta autorizada.\\
+\endfirsthead
+\toprule
+\textbf{Campo} & \textbf{Especificación}\\
+\midrule
+\endhead
+\multicolumn{2}{l}{\textbf{CU-01. Consultar documentación}}\\
+Nombre & Consultar documentación técnica mediante una pregunta en lenguaje natural.\\
+Actor & Usuario autenticado.\\
+Precondiciones & La sesión está iniciada, la API está disponible y existe al menos un documento procesado en el índice.\\
+Flujo principal & 1) El usuario escribe una pregunta. 2) El frontend valida que no esté vacía y envía \texttt{message}, \texttt{session\_id}, \texttt{chat\_id} y \texttt{language}. 3) FastAPI valida el token y el esquema JSON. 4) El recuperador calcula las coincidencias y conserva como máximo cuatro fragmentos. 5) El agente decide si el contexto es suficiente y consulta al modelo. 6) La API devuelve respuesta, estado y citas.\\
+Flujos alternos & Si el mensaje está vacío, el frontend impide el envío. Si ningún fragmento alcanza 0.22, el agente responde ``No sé'' y no genera una afirmación. Si falla el proveedor o la red, se muestra un estado de error sin exponer la clave.\\
+Postcondiciones & La pregunta y la respuesta quedan guardadas en el chat, con su estado, fuentes y metadatos de trazabilidad.\\
+\midrule
+\multicolumn{2}{l}{\textbf{CU-02. Continuar una conversación}}\\
+Nombre & Abrir un chat guardado y continuar la consulta desde el punto anterior.\\
+Actor & Usuario autenticado.\\
+Precondiciones & Existe un chat asociado a la sesión del usuario y el usuario tiene permiso para consultarlo.\\
+Flujo principal & 1) El usuario abre Historial. 2) El sistema muestra el título basado en la primera pregunta, la vista previa y la fecha. 3) El usuario selecciona la conversación. 4) El backend devuelve los mensajes y sus fuentes. 5) El usuario realiza una nueva pregunta dentro del mismo \texttt{chat\_id}.\\
+Flujos alternos & Si el chat no pertenece a la sesión, la API devuelve 404. Si fue pausado por un administrador, el usuario puede leerlo, pero el campo de entrada permanece deshabilitado. Si no hay conversaciones, se muestra el estado vacío.\\
+Postcondiciones & El chat seleccionado queda activo, conserva su título original y registra el nuevo turno sin crear una conversación duplicada.\\
+\midrule
+\multicolumn{2}{l}{\textbf{CU-03. Administrar documentos}}\\
+Nombre & Cargar y consultar documentos de la biblioteca técnica.\\
+Actor & Administrador o editor documental.\\
+Precondiciones & La sesión tiene un rol con permiso de administración documental y el archivo tiene una extensión permitida.\\
+Flujo principal & 1) El actor abre Documentos. 2) Selecciona uno o varios archivos. 3) La API valida nombre, extensión y tamaño. 4) Guarda el archivo en \texttt{data/raw/}. 5) Extrae el contenido, crea fragmentos con metadatos y actualiza el índice. 6) La biblioteca muestra el documento y su estado.\\
+Flujos alternos & Si la extensión no está permitida, el tamaño excede el límite o el nombre contiene una ruta inválida, la carga se rechaza. Si la extracción falla, el archivo no se considera fuente válida y se informa el error para su revisión.\\
+Postcondiciones & El documento aceptado queda disponible en la biblioteca y sus fragmentos pueden ser recuperados por el agente; la operación queda identificada para una revisión posterior.\\
+\midrule
+\multicolumn{2}{l}{\textbf{CU-04. Abrir una fuente}}\\
+Nombre & Consultar el documento que sustenta una respuesta.\\
+Actor & Usuario autenticado.\\
+Precondiciones & La respuesta contiene una cita validada con archivo y ubicación documental.\\
+Flujo principal & 1) El usuario revisa la respuesta. 2) Selecciona el enlace de la fuente. 3) La API valida que el nombre sea un archivo permitido dentro de \texttt{data/raw/}. 4) El navegador abre el documento en una pestaña nueva.\\
+Flujos alternos & Si el archivo fue retirado, la API devuelve 404. Si la ruta intenta salir de la biblioteca, se rechaza con error 400 o 404. Si la cita no tiene ruta consultable, se muestra la respuesta sin habilitar un enlace inválido.\\
+Postcondiciones & El usuario puede verificar el documento, la página o la sección asociada con la respuesta sin que el sistema exponga archivos fuera de la biblioteca.\\
+\midrule
+\multicolumn{2}{l}{\textbf{CU-05. Revisar y corregir una respuesta}}\\
+Nombre & Reportar una respuesta y regenerarla con instrucciones de corrección.\\
+Actor & Usuario y administrador.\\
+Precondiciones & Existe una respuesta guardada; el usuario puede enviar una valoración o reporte y el administrador tiene acceso al área de revisión.\\
+Flujo principal & 1) El usuario selecciona reportar y agrega un comentario opcional. 2) El sistema guarda el reporte asociado al mensaje y al chat. 3) El administrador filtra el reporte, consulta la pregunta, la respuesta y sus fuentes. 4) Escribe parámetros de corrección. 5) El agente regenera la respuesta usando el mismo contexto documental y marca el reporte como corregido.\\
+Flujos alternos & Si el mensaje no pertenece a la sesión del usuario, el reporte se rechaza. Si no se encuentra la pregunta original o el proveedor no responde, la regeneración informa el error y conserva la respuesta anterior.\\
+Postcondiciones & El reporte conserva su estado, el administrador responsable y las instrucciones utilizadas; la respuesta corregida mantiene el identificador del mensaje para conservar la trazabilidad.\\
 \bottomrule
-\end{tabular}
-\end{table}
+\end{longtable}
+\normalsize
 
 La Tabla~\ref{tab:casos_uso} muestra que los casos se relacionan con los objetivos de consultar información, recuperar
 fragmentos, generar respuestas trazables y mantener una biblioteca extensible. La separación de roles evita que una
@@ -175,20 +287,7 @@ vectoriales.
 
 \begin{figure}[H]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize, every node/.style={draw, rounded corners, align=left, minimum width=2.55cm, minimum height=1.25cm, inner sep=4pt}]
-  \node (session) at (0,2.0) {\textbf{Sesión}\\\texttt{session\_id}\\navegador};
-  \node (chat) at (4.0,2.0) {\textbf{Chat}\\\texttt{id}, título\\fechas};
-  \node (message) at (8.0,2.0) {\textbf{Mensaje}\\\texttt{id}, rol\\contenido, estado};
-  \node (document) at (2.0,-0.3) {\textbf{Documento}\\nombre, extensión\\tamaño, ruta};
-  \node (chunk) at (6.0,-0.3) {\textbf{Fragmento}\\\texttt{chunk\_id}\\contenido, metadatos};
-  \node (citation) at (10.0,-0.3) {\textbf{Fuente}\\documento\\página, sección, score};
-  \draw[->] (session) -- node[draw=none, above]{1:N} (chat);
-  \draw[->] (chat) -- node[draw=none, above]{1:N} (message);
-  \draw[->] (document) -- node[draw=none, above]{1:N} (chunk);
-  \draw[->] (message) -- node[draw=none, right]{1:N} (citation);
-  \draw[->] (chunk) -- node[draw=none, above]{origina} (citation);
-\end{tikzpicture}}
+\includegraphics[width=\textwidth]{img/diagramas/diagrama_base_datos_mermaid.png}
 \caption{Modelo lógico de datos para conversaciones y recuperación documental.}
 \label{fig:modelo_datos}
 \end{figure}
@@ -199,7 +298,9 @@ documentos validan que el archivo solicitado permanezca dentro de \texttt{data/r
 en las pruebas. Para una instalación productiva se deberán agregar permisos, respaldos y una base de datos con índices y
 restricciones formales.
 
-\begin{longtable}{p{0.13\textwidth}p{0.18\textwidth}p{0.15\textwidth}p{0.22\textwidth}p{0.24\textwidth}}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.18\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.21\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}}
 \caption{Diccionario de datos del modelo lógico.}\label{tab:diccionario_datos}\\
 \toprule
 \textbf{Entidad} & \textbf{Campo} & \textbf{Tipo} & \textbf{Restricción} & \textbf{Descripción}\\
@@ -210,17 +311,40 @@ restricciones formales.
 \midrule
 \endhead
 Sesión & \texttt{session\_id} & texto & identificador de sesión & Distingue el historial del navegador.\\
+Sesión & \texttt{user\_id} & texto & requerido & Relaciona la sesión con la cuenta autenticada.\\
+Sesión & \texttt{language} & enumeración & es/en & Conserva el idioma elegido para la interacción.\\
 Chat & \texttt{id} & texto & único, requerido & Identifica una conversación.\\
 Chat & \texttt{title} & texto & primera pregunta & Nombre visible en Historial.\\
+Chat & \texttt{session\_id} & texto & requerido & Vincula el chat con la sesión que lo creó.\\
+Chat & \texttt{paused} & booleano & valor predeterminado falso & Impide nuevas preguntas durante una revisión administrativa.\\
+Chat & \texttt{reviewed} & booleano & valor predeterminado falso & Indica que un administrador abrió o revisó la conversación.\\
+Chat & \texttt{updated\_at} & fecha-hora & requerido & Permite ordenar el historial por la última actividad.\\
+Mensaje & \texttt{id} & texto & único, requerido & Identifica el turno individual.\\
 Mensaje & \texttt{role} & texto & user/assistant & Indica quién produjo el mensaje.\\
 Mensaje & \texttt{content} & texto & requerido & Pregunta o respuesta almacenada.\\
+Mensaje & \texttt{status} & texto & \texttt{ai/no\_context/}\allowbreak\texttt{provider\_error} & Identifica el resultado del procesamiento.\\
+Mensaje & \texttt{citations} & arreglo JSON & opcional & Conserva las fuentes asociadas con la respuesta.\\
 Documento & \texttt{name} & texto & extensión permitida & Nombre visible de la biblioteca.\\
+Documento & \texttt{extension} & texto & pdf/docx/txt/md/xlsx & Determina el procesador de extracción aplicable.\\
+Documento & \texttt{size} & entero & menor o igual al límite & Tamaño utilizado para validar la carga.\\
+Documento & \texttt{path} & texto & dentro de \texttt{data/raw/} & Ruta segura del archivo almacenado.\\
 Fragmento & \texttt{chunk\_id} & texto & único por corpus & Identificador del fragmento recuperable.\\
+Fragmento & \texttt{doc\_id} & texto & requerido & Relaciona el fragmento con el documento de origen.\\
+Fragmento & \texttt{chunk\_index} & entero & cero o mayor & Orden del fragmento dentro del documento.\\
 Fragmento & \texttt{content} & texto & requerido & Texto usado para formar el contexto.\\
+Fragmento & \texttt{char\_count} & entero & hasta 900 en la configuración local & Tamaño del fragmento después de la extracción.\\
+Fuente & \texttt{source\_file} & texto & requerido & Nombre del archivo que puede abrir el usuario.\\
+Fuente & \texttt{chunk\_id} & texto & requerido & Identifica el fragmento que originó la cita.\\
 Fuente & \texttt{page\_number} & entero & opcional & Página de la evidencia documental.\\
+Fuente & \texttt{section\_number} & texto o entero & opcional & Sección de la evidencia cuando no existe página.\\
 Fuente & \texttt{score} & decimal & entre 0 y 1 & Puntuación de similitud recuperada.\\
+Fuente & \texttt{document\_url} & texto & ruta interna validada & Enlace seguro para abrir el documento citado.\\
+Retro\-alimentación & \texttt{type} & enumeración & like/dislike/report & Tipo de valoración realizada por el usuario.\\
+Retro\-alimentación & \texttt{message\_id} & texto & requerido & Respuesta a la que se asocia la valoración.\\
+Retro\-alimentación & \texttt{status} & texto & pendiente/corregido & Estado de atención de un reporte.\\
 \bottomrule
 \end{longtable}
+\normalsize
 
 \subsection{Diagramas de actividades} \label{sec:diagramas_actividades} % audit:req=diagrama_actividades
 
@@ -243,27 +367,7 @@ interfaz.
 
 \begin{figure}[H]
 \centering
-\resizebox{0.92\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize, every node/.style={draw, rounded corners, align=center, minimum height=0.65cm, inner sep=4pt}]
-  \node (start) at (0,0) {Inicio};
-  \node (write) at (2.2,0) {Escribir\\pregunta};
-  \node (validate) at (4.6,0) {Validar JSON\\y sesión};
-  \node (retrieve) at (7.0,0) {Recuperar\\fragmentos};
-  \node (decide) at (9.5,0) {¿Contexto\\suficiente?};
-  \node (unknown) at (9.5,-1.7) {Responder\\No sé.};
-  \node (generate) at (12.0,0) {Generar con\\modelo};
-  \node (save) at (14.5,0) {Guardar chat y\\fuentes};
-  \node (end) at (17.0,0) {Mostrar\\respuesta};
-  \draw[->] (start) -- (write);
-  \draw[->] (write) -- (validate);
-  \draw[->] (validate) -- (retrieve);
-  \draw[->] (retrieve) -- (decide);
-  \draw[->] (decide) -- node[draw=none, above]{sí} (generate);
-  \draw[->] (decide) -- node[draw=none, right]{no} (unknown);
-  \draw[->] (unknown) |- (save);
-  \draw[->] (generate) -- (save);
-  \draw[->] (save) -- (end);
-\end{tikzpicture}}
+\includegraphics[width=\textwidth]{img/diagramas/diagrama_actividades_mermaid.png}
 \caption{Diagrama de actividades para una consulta al agente.}
 \label{fig:actividad_consulta}
 \end{figure}
@@ -292,22 +396,7 @@ vista del frontend.
 
 \begin{figure}[H]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize]
-  \foreach \x/\name in {0/Usuario,3/Frontend,6/API,9/Recuperador,12/Agente,15/Modelo} {
-    \node[draw, rounded corners, align=center, minimum width=2.0cm, minimum height=0.55cm] at (\x,0) {\name};
-    \draw[dashed] (\x,-0.35) -- (\x,-6.1);
-  }
-  \draw[->] (0,-1) -- node[above, draw=none]{pregunta} (3,-1);
-  \draw[->] (3,-1.7) -- node[above, draw=none]{POST /chat} (6,-1.7);
-  \draw[->] (6,-2.4) -- node[above, draw=none]{retrieve(question)} (9,-2.4);
-  \draw[->] (9,-3.1) -- node[above, draw=none]{chunks + metadatos} (12,-3.1);
-  \draw[->] (12,-3.8) -- node[above, draw=none]{generate(context)} (15,-3.8);
-  \draw[->] (15,-4.5) -- node[above, draw=none]{texto} (12,-4.5);
-  \draw[->] (12,-5.2) -- node[above, draw=none]{respuesta + citas} (6,-5.2);
-  \draw[->] (6,-5.9) -- node[above, draw=none]{JSON} (3,-5.9);
-  \draw[->] (3,-6.6) -- node[above, draw=none]{respuesta visible} (0,-6.6);
-\end{tikzpicture}}
+\includegraphics[width=\textwidth]{img/diagramas/diagrama_secuencia_mermaid.png}
 \caption{Secuencia de una consulta con recuperación y generación.}
 \label{fig:secuencia_consulta}
 \end{figure}
